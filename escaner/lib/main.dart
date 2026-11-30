@@ -18,6 +18,9 @@ Future<void> _cleanTempFiles() async {
     await for (final entity in Directory.systemTemp.list()) {
       if (entity is File && entity.path.toLowerCase().endsWith('.jpg')) {
         await entity.delete();
+      } else if (entity is Directory &&
+          entity.path.split(Platform.pathSeparator).last.startsWith('export_')) {
+        await entity.delete(recursive: true);
       }
     }
   } catch (_) {

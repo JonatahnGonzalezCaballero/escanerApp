@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../capture/capture_screen.dart';
+import '../export/export_screen.dart';
 
 class DocumentScreen extends StatefulWidget {
   const DocumentScreen({super.key});
@@ -88,6 +89,12 @@ class _DocumentScreenState extends State<DocumentScreen> {
     }
   }
 
+  void _export() {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => ExportScreen(pages: List.of(_pages))),
+    );
+  }
+
   void _view(int index) {
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -102,6 +109,11 @@ class _DocumentScreenState extends State<DocumentScreen> {
       appBar: AppBar(
         title: const Text('Documento'),
         actions: [
+          IconButton(
+            tooltip: 'Exportar',
+            onPressed: _pages.isEmpty ? null : _export,
+            icon: const Icon(Icons.ios_share),
+          ),
           IconButton(
             tooltip: 'Empezar de nuevo',
             onPressed: _pages.isEmpty ? null : _startOver,
