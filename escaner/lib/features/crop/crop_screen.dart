@@ -115,6 +115,7 @@ class _CropScreenState extends State<CropScreen> {
             child: Text(
               'No se detectó el documento. Ajusta las esquinas a mano.',
               textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 14, height: 1.5),
             ),
           ),
         SafeArea(
@@ -122,16 +123,7 @@ class _CropScreenState extends State<CropScreen> {
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                TextButton(
-                  onPressed: _useAutoCorners,
-                  child: const Text('Automático'),
-                ),
-                TextButton(
-                  onPressed: _useFullImage,
-                  child: const Text('Imagen completa'),
-                ),
                 FilledButton(
                   onPressed: _cropping ? null : _crop,
                   child: _cropping
@@ -141,6 +133,15 @@ class _CropScreenState extends State<CropScreen> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Text('Recortar'),
+                ),
+                const Spacer(),
+                TextButton(
+                  onPressed: _useAutoCorners,
+                  child: const Text('Automático'),
+                ),
+                TextButton(
+                  onPressed: _useFullImage,
+                  child: const Text('Completa'),
                 ),
               ],
             ),
@@ -226,7 +227,7 @@ class _Handle extends StatelessWidget {
           decoration: BoxDecoration(
             color: color,
             shape: BoxShape.circle,
-            border: Border.all(color: Colors.white, width: 2),
+            border: Border.all(color: Colors.black, width: 2),
           ),
         ),
       ),
@@ -243,7 +244,14 @@ class _QuadPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final path = Path()..addPolygon(points, true);
-    canvas.drawPath(path, Paint()..color = color.withValues(alpha: 0.18));
+    canvas.drawPath(path, Paint()..color = color.withValues(alpha: 0.22));
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 5
+        ..color = Colors.black,
+    );
     canvas.drawPath(
       path,
       Paint()

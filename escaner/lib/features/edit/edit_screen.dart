@@ -135,17 +135,6 @@ class _EditScreenState extends State<EditScreen> {
               padding: const EdgeInsets.fromLTRB(8, 4, 12, 12),
               child: Row(
                 children: [
-                  IconButton(
-                    tooltip: 'Girar a la izquierda',
-                    onPressed: () => setState(() => _turns = (_turns + 3) % 4),
-                    icon: const Icon(Icons.rotate_left),
-                  ),
-                  IconButton(
-                    tooltip: 'Girar a la derecha',
-                    onPressed: () => setState(() => _turns = (_turns + 1) % 4),
-                    icon: const Icon(Icons.rotate_right),
-                  ),
-                  const Spacer(),
                   FilledButton(
                     onPressed: _saving ? null : _finish,
                     child: _saving
@@ -155,6 +144,18 @@ class _EditScreenState extends State<EditScreen> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Text('Listo'),
+                  ),
+                  const Spacer(),
+                  IconButton.outlined(
+                    tooltip: 'Girar a la izquierda',
+                    onPressed: () => setState(() => _turns = (_turns + 3) % 4),
+                    icon: const Icon(Icons.rotate_left),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton.outlined(
+                    tooltip: 'Girar a la derecha',
+                    onPressed: () => setState(() => _turns = (_turns + 1) % 4),
+                    icon: const Icon(Icons.rotate_right),
                   ),
                 ],
               ),

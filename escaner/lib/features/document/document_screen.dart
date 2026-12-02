@@ -3,6 +3,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../core/theme.dart';
+import '../../core/widgets.dart';
 import '../capture/capture_screen.dart';
 import '../export/export_screen.dart';
 
@@ -63,13 +65,13 @@ class _DocumentScreenState extends State<DocumentScreen> {
         title: const Text('¿Empezar de nuevo?'),
         content: const Text('Se descartarán todas las páginas del documento.'),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancelar'),
-          ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
             child: const Text('Descartar'),
+          ),
+          OutlinedButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancelar'),
           ),
         ],
       ),
@@ -107,7 +109,15 @@ class _DocumentScreenState extends State<DocumentScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Documento'),
+        titleSpacing: 16,
+        title: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppLogo(size: 36),
+            SizedBox(width: 10),
+            Text('TuEscaner'),
+          ],
+        ),
         actions: [
           IconButton(
             tooltip: 'Exportar',
@@ -119,6 +129,7 @@ class _DocumentScreenState extends State<DocumentScreen> {
             onPressed: _pages.isEmpty ? null : _startOver,
             icon: const Icon(Icons.delete_sweep_outlined),
           ),
+          const SizedBox(width: 4),
         ],
       ),
       body: _pages.isEmpty ? _buildEmpty() : _buildList(),
@@ -131,58 +142,114 @@ class _DocumentScreenState extends State<DocumentScreen> {
   }
 
   Widget _buildEmpty() {
-    return const Center(
-      child: Padding(
-        padding: EdgeInsets.all(32),
-        child: Text(
-          'Todavía no hay páginas.\nToca "Escanear" para empezar.',
-          textAlign: TextAlign.center,
+    return Stack(
+      children: [
+        const Positioned.fill(child: ConfettiDots()),
+        Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(32, 16, 32, 96),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const AppLogo(size: 160),
+                const SizedBox(height: 28),
+                Text(
+                  'Escanea tus',
+                  style: AppText.serif(32, height: 1.2),
+                  textAlign: TextAlign.center,
+                ),
+                SwashText('documentos', style: AppText.serif(32, height: 1.2)),
+                const SizedBox(height: 16),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 320),
+                  child: Text(
+                    'Toma una foto, recórtala y expórtala en PDF o imágenes. '
+                    'Todo se procesa en tu teléfono, sin internet.',
+                    textAlign: TextAlign.center,
+                    style: AppText.body,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
-      ),
+      ],
     );
   }
 
   Widget _buildList() {
     return ReorderableListView.builder(
-      padding: const EdgeInsets.only(bottom: 96),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
       buildDefaultDragHandles: false,
+      // Sin la sombra que Flutter pone por defecto al arrastrar: el diseño no
+      // usa sombras.
+      proxyDecorator: (child, index, animation) =>
+          Material(type: MaterialType.transparency, child: child),
+      header: Padding(
+        padding: const EdgeInsets.fromLTRB(0, 4, 0, 12),
+        child: Text(
+          _pages.length == 1 ? '1 página' : '${_pages.length} páginas',
+          style: AppText.caption,
+        ),
+      ),
       itemCount: _pages.length,
       onReorder: _reorder,
       itemBuilder: (context, i) {
         final path = _pages[i];
-        return ListTile(
+        return Padding(
           key: ValueKey(path),
-          leading: ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: Image.file(
-              File(path),
-              width: 48,
-              height: 64,
-              fit: BoxFit.cover,
-              cacheWidth: 150,
-            ),
-          ),
-          title: Text('Página ${i + 1}'),
-          onTap: () => _view(i),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                tooltip: 'Eliminar',
-                onPressed: () => _removeAt(i),
-                icon: const Icon(Icons.delete_outline),
-              ),
-              ReorderableDragStartListener(
-                index: i,
-                child: const Padding(
-                  padding: EdgeInsets.all(8),
-                  child: Icon(Icons.drag_handle),
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Card(
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => _view(i),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    _Thumbnail(path: path),
+                    const SizedBox(width: 16),
+                    Expanded(child: Text('Página ${i + 1}', style: AppText.label)),
+                    IconButton(
+                      tooltip: 'Eliminar',
+                      onPressed: () => _removeAt(i),
+                      icon: const Icon(Icons.delete_outline),
+                    ),
+                    ReorderableDragStartListener(
+                      index: i,
+                      child: const Padding(
+                        padding: EdgeInsets.all(8),
+                        child: Icon(Icons.drag_handle),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ],
+            ),
           ),
         );
       },
+    );
+  }
+}
+
+class _Thumbnail extends StatelessWidget {
+  const _Thumbnail({required this.path});
+
+  final String path;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 52,
+      height: 68,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: AppColors.cream,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.ink),
+      ),
+      child: Image.file(File(path), fit: BoxFit.cover, cacheWidth: 160),
     );
   }
 }

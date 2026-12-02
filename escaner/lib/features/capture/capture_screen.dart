@@ -4,6 +4,7 @@ import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../core/theme.dart';
 import '../crop/crop_screen.dart';
 
 class CaptureScreen extends StatefulWidget {
@@ -78,6 +79,11 @@ class _CaptureScreenState extends State<CaptureScreen>
     }
   }
 
+  void _retry() {
+    setState(() => _error = null);
+    _startCamera();
+  }
+
   Future<void> _takePicture() async {
     final controller = _controller;
     if (controller == null || _taking) return;
@@ -111,6 +117,7 @@ class _CaptureScreenState extends State<CaptureScreen>
   @override
   Widget build(BuildContext context) {
     if (_photoPath != null) return _buildReview();
+    if (_error != null) return _buildError();
     return Scaffold(
       backgroundColor: Colors.black,
       body: SafeArea(child: _buildCamera()),
@@ -118,44 +125,119 @@ class _CaptureScreenState extends State<CaptureScreen>
   }
 
   Widget _buildCamera() {
-    if (_error != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(
-            _error!,
-            style: const TextStyle(color: Colors.white),
-            textAlign: TextAlign.center,
-          ),
-        ),
-      );
-    }
     final controller = _controller;
-    if (controller == null || !controller.value.isInitialized) {
-      return const Center(child: CircularProgressIndicator());
-    }
+    final ready = controller != null && controller.value.isInitialized;
+
     return Column(
       children: [
-        Expanded(child: Center(child: CameraPreview(controller))),
         Padding(
-          padding: const EdgeInsets.symmetric(vertical: 24),
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: IconButton.filled(
+              tooltip: 'Volver',
+              onPressed: () => Navigator.of(context).maybePop(),
+              style: IconButton.styleFrom(
+                backgroundColor: AppColors.white,
+                foregroundColor: AppColors.ink,
+                side: const BorderSide(color: AppColors.ink),
+              ),
+              icon: const Icon(Icons.arrow_back),
+            ),
+          ),
+        ),
+        Expanded(
+          child: Center(
+            child: ready
+                ? CameraPreview(controller)
+                : const CircularProgressIndicator(color: AppColors.mint),
+          ),
+        ),
+        Container(
+          margin: const EdgeInsets.all(12),
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          decoration: BoxDecoration(
+            color: AppColors.cream,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: AppColors.ink),
+          ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
-              IconButton(
-                onPressed: _pickFromGallery,
-                icon: const Icon(Icons.photo_library, color: Colors.white),
-                iconSize: 32,
+              _RoundButton(
+                size: 56,
+                color: AppColors.white,
+                tooltip: 'Elegir de la galería',
+                onTap: _pickFromGallery,
+                child: const Icon(Icons.photo_library_outlined),
               ),
-              FloatingActionButton(
-                onPressed: _taking ? null : _takePicture,
-                child: const Icon(Icons.camera_alt),
+              _RoundButton(
+                size: 76,
+                color: AppColors.mint,
+                borderWidth: 2,
+                tooltip: 'Tomar foto',
+                onTap: (!ready || _taking) ? null : _takePicture,
+                child: _taking
+                    ? const SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: CircularProgressIndicator(strokeWidth: 2.5),
+                      )
+                    : const Icon(Icons.camera_alt_outlined, size: 32),
               ),
-              const SizedBox(width: 48),
+              const SizedBox(width: 56),
             ],
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildError() {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Cámara')),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'No se pudo abrir la cámara',
+                    style: AppText.serif(24, height: 1.3),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(_error!, style: AppText.body),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Revisa que TuEscaner tenga permiso de cámara en los '
+                    'ajustes del teléfono.',
+                    style: AppText.caption,
+                  ),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      FilledButton(
+                        onPressed: _retry,
+                        child: const Text('Reintentar'),
+                      ),
+                      const SizedBox(width: 12),
+                      OutlinedButton(
+                        onPressed: _pickFromGallery,
+                        child: const Text('Usar galería'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -164,24 +246,88 @@ class _CaptureScreenState extends State<CaptureScreen>
       appBar: AppBar(title: const Text('Vista previa')),
       body: Column(
         children: [
-          Expanded(child: Image.file(File(_photoPath!))),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                OutlinedButton(
-                  onPressed: () => setState(() => _photoPath = null),
-                  child: const Text('Repetir'),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: SizedBox.expand(
+                child: Card(
+                  clipBehavior: Clip.antiAlias,
+                  child: Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Image.file(
+                      File(_photoPath!),
+                      fit: BoxFit.contain,
+                      cacheWidth: 1600,
+                    ),
+                  ),
                 ),
-                FilledButton(
-                  onPressed: _useCurrentPhoto,
-                  child: const Text('Usar'),
-                ),
-              ],
+              ),
+            ),
+          ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: _useCurrentPhoto,
+                      child: const Text('Usar'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => setState(() => _photoPath = null),
+                      child: const Text('Repetir'),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Botón circular con borde negro, como los controles de la cámara.
+class _RoundButton extends StatelessWidget {
+  const _RoundButton({
+    required this.size,
+    required this.color,
+    required this.onTap,
+    required this.child,
+    required this.tooltip,
+    this.borderWidth = 1,
+  });
+
+  final double size;
+  final Color color;
+  final VoidCallback? onTap;
+  final Widget child;
+  final String tooltip;
+  final double borderWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Opacity(
+        opacity: onTap == null ? 0.5 : 1,
+        child: Material(
+          color: color,
+          clipBehavior: Clip.antiAlias,
+          shape: CircleBorder(
+            side: BorderSide(color: AppColors.ink, width: borderWidth),
+          ),
+          child: InkWell(
+            onTap: onTap,
+            child: SizedBox(width: size, height: size, child: Center(child: child)),
+          ),
+        ),
       ),
     );
   }

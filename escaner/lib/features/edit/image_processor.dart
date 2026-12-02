@@ -7,6 +7,8 @@ import 'package:opencv_dart/opencv_dart.dart' as cv;
 enum ScanFilter {
   original('Original'),
   enhanced('Mejorado'),
+  noShadows('Sin sombras'),
+  sharp('Nítido'),
   gray('Grises'),
   blackWhite('Blanco y negro');
 
@@ -70,6 +72,8 @@ void _processSync(
   final filtered = switch (filter) {
     ScanFilter.original => base,
     ScanFilter.enhanced => _enhance(base),
+    ScanFilter.noShadows => _removeShadows(base),
+    ScanFilter.sharp => _sharpen(base),
     ScanFilter.gray => cv.cvtColor(base, cv.COLOR_BGR2GRAY),
     ScanFilter.blackWhite => _blackWhite(base),
   };
@@ -105,6 +109,65 @@ cv.Mat _enhance(cv.Mat bgr) {
   clahe.dispose();
   channels.dispose();
   lab.dispose();
+  return out;
+}
+
+/// Quita sombras y el tono amarillento del papel sin pasar a blanco y negro.
+/// En cada canal de color se estima el fondo (papel con sus sombras) y la
+/// imagen se divide por él: el papel queda blanco aunque esté en penumbra y el
+/// texto y los colores se conservan. Pensado para hojas con texto; en fotos
+/// con grandes zonas oscuras tiende a aclararlas.
+cv.Mat _removeShadows(cv.Mat bgr) {
+  final w = bgr.cols;
+  final h = bgr.rows;
+
+  // El fondo se estima en una copia pequeña: es mucho más rápido y sale más
+  // suave que hacerlo a resolución completa.
+  final scale = math.min(1.0, 400 / math.max(w, h));
+  final sw = math.max(1, (w * scale).round());
+  final sh = math.max(1, (h * scale).round());
+  final kernel = cv.getStructuringElement(cv.MORPH_RECT, (9, 9));
+
+  final channels = cv.split(bgr);
+  final normalized = <cv.Mat>[];
+  for (var i = 0; i < 3; i++) {
+    final channel = channels[i];
+    final small = cv.resize(channel, (sw, sh), interpolation: cv.INTER_AREA);
+    // Al dilatar (máximo local) desaparecen los trazos oscuros y queda el papel.
+    final paper = cv.dilate(small, kernel);
+    final smooth = cv.gaussianBlur(paper, (21, 21), 0);
+    final background = cv.resize(smooth, (w, h), interpolation: cv.INTER_LINEAR);
+    // Escala algo mayor que 255 para que el papel llegue a blanco puro.
+    final flat = cv.divide(channel, background, scale: 265);
+    channels[i] = flat;
+    normalized.add(flat);
+
+    small.dispose();
+    paper.dispose();
+    smooth.dispose();
+    background.dispose();
+  }
+
+  final out = cv.merge(channels);
+
+  for (final m in normalized) {
+    m.dispose();
+  }
+  channels.dispose();
+  kernel.dispose();
+  return out;
+}
+
+/// Realce de nitidez (máscara de enfoque): suma la diferencia entre la imagen
+/// y una copia desenfocada, lo que acentúa los bordes del texto sin cambiar
+/// los colores.
+cv.Mat _sharpen(cv.Mat bgr) {
+  // El radio crece con la imagen para que la vista previa y el resultado
+  // final se parezcan.
+  final sigma = math.max(1.0, math.max(bgr.cols, bgr.rows) / 1000 * 1.2);
+  final blurred = cv.gaussianBlur(bgr, (0, 0), sigma);
+  final out = cv.addWeighted(bgr, 1.7, blurred, -0.7, 0);
+  blurred.dispose();
   return out;
 }
 

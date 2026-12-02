@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import 'core/theme.dart';
 import 'features/document/document_screen.dart';
 
 Future<void> main() async {
@@ -34,9 +35,9 @@ class EscanerApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Escáner',
+      title: 'TuEscaner',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(colorSchemeSeed: Colors.indigo, useMaterial3: true),
+      theme: AppTheme.light(),
       home: const DocumentScreen(),
     );
   }

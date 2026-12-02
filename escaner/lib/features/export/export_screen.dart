@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_file_dialog/flutter_file_dialog.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../core/theme.dart';
 import 'export_service.dart';
 
 class ExportScreen extends StatefulWidget {
@@ -114,89 +115,105 @@ class _ExportScreenState extends State<ExportScreen> {
   String get _qualityHint => switch (_quality) {
         ExportQuality.high => 'Tamaño original, sin reducir.',
         ExportQuality.medium => 'Hasta 2000 px de lado (unos 170 ppp en A4).',
-        ExportQuality.low => 'Hasta 1400 px de lado (unos 120 ppp en A4). Archivo más liviano.',
+        ExportQuality.low =>
+          'Hasta 1400 px de lado (unos 120 ppp en A4). Archivo más liviano.',
       };
 
   @override
   Widget build(BuildContext context) {
     final count = widget.pages.length;
-    final theme = Theme.of(context);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Exportar')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         children: [
-          Text(
-            count == 1 ? '1 página' : '$count páginas',
-            style: theme.textTheme.bodyMedium,
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(
+              count == 1 ? '1 página' : '$count páginas',
+              style: AppText.caption,
+            ),
           ),
-          const SizedBox(height: 20),
-          Text('Formato', style: theme.textTheme.titleSmall),
-          const SizedBox(height: 8),
-          SegmentedButton<ExportFormat>(
-            segments: const [
-              ButtonSegment(
-                value: ExportFormat.pdf,
-                label: Text('PDF'),
-                icon: Icon(Icons.picture_as_pdf_outlined),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Formato', style: AppText.labelSmall),
+                  const SizedBox(height: 8),
+                  SegmentedButton<ExportFormat>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(
+                        value: ExportFormat.pdf,
+                        label: Text('PDF'),
+                        icon: Icon(Icons.picture_as_pdf_outlined),
+                      ),
+                      ButtonSegment(
+                        value: ExportFormat.images,
+                        label: Text('Imágenes'),
+                        icon: Icon(Icons.image_outlined),
+                      ),
+                    ],
+                    selected: {_format},
+                    onSelectionChanged: _busy
+                        ? null
+                        : (s) => setState(() => _format = s.first),
+                  ),
+                  const SizedBox(height: 24),
+                  Text('Calidad', style: AppText.labelSmall),
+                  const SizedBox(height: 8),
+                  SegmentedButton<ExportQuality>(
+                    showSelectedIcon: false,
+                    segments: [
+                      for (final q in ExportQuality.values)
+                        ButtonSegment(value: q, label: Text(q.label)),
+                    ],
+                    selected: {_quality},
+                    onSelectionChanged: _busy
+                        ? null
+                        : (s) => setState(() => _quality = s.first),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(_qualityHint, style: AppText.caption),
+                  const SizedBox(height: 24),
+                  TextField(
+                    controller: _nameController,
+                    enabled: !_busy,
+                    decoration: InputDecoration(
+                      labelText: 'Nombre del archivo',
+                      helperText: _format == ExportFormat.images && count > 1
+                          ? 'Una imagen por página: nombre_1, nombre_2…'
+                          : null,
+                    ),
+                  ),
+                ],
               ),
-              ButtonSegment(
-                value: ExportFormat.images,
-                label: Text('Imágenes'),
-                icon: Icon(Icons.image_outlined),
-              ),
-            ],
-            selected: {_format},
-            onSelectionChanged: _busy
-                ? null
-                : (s) => setState(() => _format = s.first),
-          ),
-          const SizedBox(height: 20),
-          Text('Calidad', style: theme.textTheme.titleSmall),
-          const SizedBox(height: 8),
-          SegmentedButton<ExportQuality>(
-            segments: [
-              for (final q in ExportQuality.values)
-                ButtonSegment(value: q, label: Text(q.label)),
-            ],
-            selected: {_quality},
-            onSelectionChanged: _busy
-                ? null
-                : (s) => setState(() => _quality = s.first),
-          ),
-          const SizedBox(height: 6),
-          Text(_qualityHint, style: theme.textTheme.bodySmall),
-          const SizedBox(height: 20),
-          TextField(
-            controller: _nameController,
-            enabled: !_busy,
-            decoration: InputDecoration(
-              labelText: 'Nombre del archivo',
-              border: const OutlineInputBorder(),
-              helperText: _format == ExportFormat.images && count > 1
-                  ? 'Una imagen por página: nombre_1, nombre_2…'
-                  : null,
             ),
           ),
           const SizedBox(height: 24),
-          if (_busy) const LinearProgressIndicator(),
-          if (_busy) const SizedBox(height: 16),
+          if (_busy) ...[
+            const LinearProgressIndicator(),
+            const SizedBox(height: 16),
+          ],
+          // Menta a la izquierda y contorno a la derecha, como en el diseño.
           Row(
             children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _busy ? null : _save,
-                  icon: const Icon(Icons.save_alt),
-                  label: const Text('Guardar'),
-                ),
-              ),
-              const SizedBox(width: 12),
               Expanded(
                 child: FilledButton.icon(
                   onPressed: _busy ? null : _share,
                   icon: const Icon(Icons.share),
                   label: const Text('Compartir'),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _busy ? null : _save,
+                  icon: const Icon(Icons.save_alt),
+                  label: const Text('Guardar'),
                 ),
               ),
             ],
