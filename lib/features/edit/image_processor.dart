@@ -93,20 +93,59 @@ int _rotateCode(int turns) => switch (turns) {
       _ => cv.ROTATE_90_COUNTERCLOCKWISE,
     };
 
-/// Mejora el contraste local sin alterar los colores: aplica CLAHE solo al
-/// canal de luminosidad (L) en el espacio Lab.
+/// Estima cómo se vería el canal si la hoja estuviera en blanco: el papel con
+/// su iluminación despareja y sus sombras, sin el texto. Se calcula en una copia
+/// pequeña (más rápido y más suave que a resolución completa) y se devuelve al
+/// tamaño original. Quien llama debe liberar el resultado.
+cv.Mat _paperBackground(cv.Mat channel) {
+  final w = channel.cols;
+  final h = channel.rows;
+  final scale = math.min(1.0, 400 / math.max(w, h));
+  final small = cv.resize(
+    channel,
+    (math.max(1, (w * scale).round()), math.max(1, (h * scale).round())),
+    interpolation: cv.INTER_AREA,
+  );
+  final kernel = cv.getStructuringElement(cv.MORPH_RECT, (9, 9));
+  // Al dilatar (máximo local) desaparecen los trazos oscuros y queda el papel.
+  final paper = cv.dilate(small, kernel);
+  final smooth = cv.gaussianBlur(paper, (21, 21), 0);
+  final background = cv.resize(smooth, (w, h), interpolation: cv.INTER_LINEAR);
+
+  small.dispose();
+  kernel.dispose();
+  paper.dispose();
+  smooth.dispose();
+  return background;
+}
+
+/// Mejora general conservando el aspecto natural del papel. Primero se parejiza
+/// la iluminación (así las sombras no se acentúan) y después se sube el
+/// contraste del texto con CLAHE suave. Todo se hace solo sobre la luminosidad
+/// (canal L de Lab): los colores y el tono del papel no se tocan.
+///
+/// Aplicar CLAHE directamente, sin parejizar antes, hacía justo lo contrario:
+/// ampliaba las diferencias de luz y las sombras se notaban más.
 cv.Mat _enhance(cv.Mat bgr) {
   final lab = cv.cvtColor(bgr, cv.COLOR_BGR2Lab);
   final channels = cv.split(lab);
-  final clahe = cv.CLAHE(3.0, (8, 8));
-  final lightness = clahe.apply(channels[0]);
-  channels[0] = lightness;
+  final lightness = channels[0];
+
+  final background = _paperBackground(lightness);
+  // Escala 250 (y no 255): el papel queda muy claro pero no quemado.
+  final flat = cv.divide(lightness, background, scale: 250);
+  final clahe = cv.CLAHE(1.5, (8, 8));
+  final contrasted = clahe.apply(flat);
+  channels[0] = contrasted;
+
   final merged = cv.merge(channels);
   final out = cv.cvtColor(merged, cv.COLOR_Lab2BGR);
 
   merged.dispose();
-  lightness.dispose();
+  contrasted.dispose();
   clahe.dispose();
+  flat.dispose();
+  background.dispose();
   channels.dispose();
   lab.dispose();
   return out;
@@ -118,33 +157,15 @@ cv.Mat _enhance(cv.Mat bgr) {
 /// texto y los colores se conservan. Pensado para hojas con texto; en fotos
 /// con grandes zonas oscuras tiende a aclararlas.
 cv.Mat _removeShadows(cv.Mat bgr) {
-  final w = bgr.cols;
-  final h = bgr.rows;
-
-  // El fondo se estima en una copia pequeña: es mucho más rápido y sale más
-  // suave que hacerlo a resolución completa.
-  final scale = math.min(1.0, 400 / math.max(w, h));
-  final sw = math.max(1, (w * scale).round());
-  final sh = math.max(1, (h * scale).round());
-  final kernel = cv.getStructuringElement(cv.MORPH_RECT, (9, 9));
-
   final channels = cv.split(bgr);
   final normalized = <cv.Mat>[];
   for (var i = 0; i < 3; i++) {
     final channel = channels[i];
-    final small = cv.resize(channel, (sw, sh), interpolation: cv.INTER_AREA);
-    // Al dilatar (máximo local) desaparecen los trazos oscuros y queda el papel.
-    final paper = cv.dilate(small, kernel);
-    final smooth = cv.gaussianBlur(paper, (21, 21), 0);
-    final background = cv.resize(smooth, (w, h), interpolation: cv.INTER_LINEAR);
+    final background = _paperBackground(channel);
     // Escala algo mayor que 255 para que el papel llegue a blanco puro.
     final flat = cv.divide(channel, background, scale: 265);
     channels[i] = flat;
     normalized.add(flat);
-
-    small.dispose();
-    paper.dispose();
-    smooth.dispose();
     background.dispose();
   }
 
@@ -154,7 +175,6 @@ cv.Mat _removeShadows(cv.Mat bgr) {
     m.dispose();
   }
   channels.dispose();
-  kernel.dispose();
   return out;
 }
 

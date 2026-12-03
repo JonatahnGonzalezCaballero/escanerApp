@@ -23,10 +23,24 @@ class _CropScreenState extends State<CropScreen> {
   String? _error;
   bool _cropping = false;
 
+  /// Esquina que el usuario tiene pulsada (es la que muestra la lupa), o null.
+  int? _activeCorner;
+
+  // Una sola decodificación compartida por la vista y la lupa, con resolución
+  // suficiente para que la ampliación se vea nítida.
+  late final ImageProvider _image =
+      ResizeImage(FileImage(File(widget.imagePath)), width: 2400);
+
   @override
   void initState() {
     super.initState();
     _analyze();
+  }
+
+  @override
+  void dispose() {
+    _image.evict(); // libera la imagen decodificada (unos 30 MB)
+    super.dispose();
   }
 
   Future<void> _analyze() async {
@@ -109,15 +123,17 @@ class _CropScreenState extends State<CropScreen> {
     return Column(
       children: [
         Expanded(child: _buildEditor(d)),
-        if (!d.detected)
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Text(
-              'No se detectó el documento. Ajusta las esquinas a mano.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 14, height: 1.5),
-            ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: Text(
+            d.detected
+                ? 'Mantén pulsada una esquina para ampliarla.'
+                : 'No se detectó el documento. Ajusta las esquinas a mano; '
+                    'mantén pulsada una para ampliarla.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 14, height: 1.5),
           ),
+        ),
         SafeArea(
           top: false,
           child: Padding(
@@ -179,11 +195,7 @@ class _CropScreenState extends State<CropScreen> {
           children: [
             Positioned.fromRect(
               rect: rect,
-              child: Image.file(
-                File(widget.imagePath),
-                fit: BoxFit.fill,
-                cacheWidth: 1600,
-              ),
+              child: Image(image: _image, fit: BoxFit.fill),
             ),
             Positioned.fill(
               child: IgnorePointer(
@@ -196,6 +208,9 @@ class _CropScreenState extends State<CropScreen> {
                 top: points[i].dy - _handleSize / 2,
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
+                  onPanDown: (_) => setState(() => _activeCorner = i),
+                  onPanEnd: (_) => setState(() => _activeCorner = null),
+                  onPanCancel: () => setState(() => _activeCorner = null),
                   onPanUpdate: (u) {
                     final moved = toNormalized(toScreen(_corners[i]) + u.delta);
                     setState(() => _corners = List.of(_corners)..[i] = moved);
@@ -203,9 +218,47 @@ class _CropScreenState extends State<CropScreen> {
                   child: _Handle(color: color),
                 ),
               ),
+            if (_activeCorner != null)
+              _buildLoupe(points, rect, box.biggest, color),
           ],
         );
       },
+    );
+  }
+
+  static const _loupeSize = 124.0;
+  static const _loupeZoom = 3.0;
+
+  /// Lupa circular con la imagen original ampliada alrededor de la esquina
+  /// que se está moviendo. Se coloca por encima del dedo; si no cabe arriba,
+  /// pasa a quedar debajo.
+  Widget _buildLoupe(List<Offset> points, Rect imageRect, Size area, Color color) {
+    const d = _loupeSize;
+    const gap = 64.0; // distancia al punto: el dedo no debe taparla
+    final focus = points[_activeCorner!];
+
+    var cy = focus.dy - gap - d / 2;
+    if (cy - d / 2 < 4) cy = focus.dy + gap + d / 2;
+    cy = cy.clamp(d / 2 + 4, math.max(d / 2 + 4, area.height - d / 2 - 4)).toDouble();
+    final cx = focus.dx
+        .clamp(d / 2 + 4, math.max(d / 2 + 4, area.width - d / 2 - 4))
+        .toDouble();
+
+    return Positioned(
+      left: cx - d / 2,
+      top: cy - d / 2,
+      width: d,
+      height: d,
+      child: IgnorePointer(
+        child: _Loupe(
+          image: _image,
+          imageRect: imageRect,
+          focus: focus,
+          points: points,
+          zoom: _loupeZoom,
+          color: color,
+        ),
+      ),
     );
   }
 }
@@ -263,4 +316,126 @@ class _QuadPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_QuadPainter oldDelegate) => true;
+}
+
+/// Ventana circular que muestra la imagen ampliada. La imagen se dibuja a
+/// [zoom] veces su tamaño en pantalla, desplazada para que el punto [focus]
+/// quede justo en el centro.
+class _Loupe extends StatelessWidget {
+  const _Loupe({
+    required this.image,
+    required this.imageRect,
+    required this.focus,
+    required this.points,
+    required this.zoom,
+    required this.color,
+  });
+
+  final ImageProvider image;
+
+  /// Zona de la pantalla que ocupa la imagen sin ampliar.
+  final Rect imageRect;
+
+  /// Punto de la pantalla (esquina que se mueve) que se amplía.
+  final Offset focus;
+
+  /// Las cuatro esquinas en coordenadas de pantalla, para dibujar los bordes.
+  final List<Offset> points;
+  final double zoom;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: Colors.white,
+        border: Border.all(color: Colors.black, width: 2),
+      ),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final d = box.maxWidth;
+          return Stack(
+            clipBehavior: Clip.hardEdge,
+            children: [
+              Positioned(
+                left: d / 2 - (focus.dx - imageRect.left) * zoom,
+                top: d / 2 - (focus.dy - imageRect.top) * zoom,
+                width: imageRect.width * zoom,
+                height: imageRect.height * zoom,
+                child: Image(
+                  image: image,
+                  fit: BoxFit.fill,
+                  filterQuality: FilterQuality.medium,
+                ),
+              ),
+              Positioned.fill(
+                child: CustomPaint(
+                  painter: _LoupePainter(
+                    points: points,
+                    focus: focus,
+                    zoom: zoom,
+                    color: color,
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _LoupePainter extends CustomPainter {
+  _LoupePainter({
+    required this.points,
+    required this.focus,
+    required this.zoom,
+    required this.color,
+  });
+
+  final List<Offset> points;
+  final Offset focus;
+  final double zoom;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    Offset toLoupe(Offset p) => c + (p - focus) * zoom;
+
+    // Bordes del recorte, a la misma ampliación que la imagen.
+    final path = Path()..addPolygon([for (final p in points) toLoupe(p)], true);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..color = Colors.black,
+    );
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..color = color,
+    );
+
+    // Mira en el centro, con hueco al medio para ver el punto exacto.
+    for (final (stroke, paintColor) in [(3.5, Colors.black), (1.5, Colors.white)]) {
+      final paint = Paint()
+        ..strokeWidth = stroke
+        ..strokeCap = StrokeCap.round
+        ..color = paintColor;
+      canvas.drawLine(c.translate(-14, 0), c.translate(-5, 0), paint);
+      canvas.drawLine(c.translate(5, 0), c.translate(14, 0), paint);
+      canvas.drawLine(c.translate(0, -14), c.translate(0, -5), paint);
+      canvas.drawLine(c.translate(0, 5), c.translate(0, 14), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_LoupePainter old) => true;
 }

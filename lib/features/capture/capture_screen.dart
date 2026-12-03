@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:camera/camera.dart';
@@ -21,6 +22,14 @@ class _CaptureScreenState extends State<CaptureScreen>
   String? _photoPath;
   bool _taking = false;
 
+  FlashMode _flash = FlashMode.off;
+
+  /// Último toque para enfocar (en coordenadas de la vista previa) y un
+  /// contador para reiniciar la animación del aro en cada toque.
+  Offset? _focusTap;
+  int _focusTapId = 0;
+  Timer? _focusTimer;
+
   @override
   void initState() {
     super.initState();
@@ -31,6 +40,7 @@ class _CaptureScreenState extends State<CaptureScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _focusTimer?.cancel();
     _controller?.dispose();
     super.dispose();
   }
@@ -66,6 +76,11 @@ class _CaptureScreenState extends State<CaptureScreen>
         enableAudio: false,
       );
       await controller.initialize();
+      try {
+        await controller.setFlashMode(_flash);
+      } on CameraException {
+        _flash = FlashMode.off; // este dispositivo no tiene flash
+      }
       if (!mounted) {
         await controller.dispose();
         return;
@@ -82,6 +97,120 @@ class _CaptureScreenState extends State<CaptureScreen>
   void _retry() {
     setState(() => _error = null);
     _startCamera();
+  }
+
+  void _toast(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _setFlash(FlashMode mode) async {
+    final controller = _controller;
+    if (controller == null) return;
+    try {
+      await controller.setFlashMode(mode);
+      if (mounted) setState(() => _flash = mode);
+    } on CameraException {
+      _toast('Este dispositivo no permite usar el flash.');
+    }
+  }
+
+  /// Recorre los modos: apagado, automático, encendido (dispara al tomar la
+  /// foto) y linterna (luz continua).
+  void _cycleFlash() {
+    const order = [
+      FlashMode.off,
+      FlashMode.auto,
+      FlashMode.always,
+      FlashMode.torch,
+    ];
+    _setFlash(order[(order.indexOf(_flash) + 1) % order.length]);
+  }
+
+  IconData get _flashIcon => switch (_flash) {
+        FlashMode.off => Icons.flash_off,
+        FlashMode.auto => Icons.flash_auto,
+        FlashMode.always => Icons.flash_on,
+        FlashMode.torch => Icons.flashlight_on,
+      };
+
+  String get _flashLabel => switch (_flash) {
+        FlashMode.off => 'Apagado',
+        FlashMode.auto => 'Automático',
+        FlashMode.always => 'Encendido',
+        FlashMode.torch => 'Linterna',
+      };
+
+  /// Tocar la vista previa enfoca y mide la exposición en ese punto.
+  Future<void> _onViewfinderTap(
+    TapDownDetails details,
+    BoxConstraints constraints,
+  ) async {
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized) return;
+
+    final point = Offset(
+      (details.localPosition.dx / constraints.maxWidth).clamp(0.0, 1.0).toDouble(),
+      (details.localPosition.dy / constraints.maxHeight).clamp(0.0, 1.0).toDouble(),
+    );
+
+    setState(() {
+      _focusTap = details.localPosition;
+      _focusTapId++;
+    });
+    _focusTimer?.cancel();
+    _focusTimer = Timer(const Duration(milliseconds: 1400), () {
+      if (mounted) setState(() => _focusTap = null);
+    });
+
+    try {
+      await controller.setFocusPoint(point);
+      await controller.setExposurePoint(point);
+    } on CameraException {
+      // Algunas cámaras no admiten enfoque por punto: sigue el automático.
+    }
+  }
+
+  /// Aro que aparece donde se tocó para enfocar.
+  Widget _focusRingLayer() {
+    final tap = _focusTap;
+    return Stack(
+      children: [
+        if (tap != null)
+          Positioned(
+            key: ValueKey(_focusTapId),
+            left: tap.dx - 36,
+            top: tap.dy - 36,
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: 1.4, end: 1.0),
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOut,
+              builder: (context, scale, child) =>
+                  Transform.scale(scale: scale, child: child),
+              child: Stack(
+                children: [
+                  Container(
+                    width: 72,
+                    height: 72,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: AppColors.ink, width: 5),
+                    ),
+                  ),
+                  Container(
+                    width: 72,
+                    height: 72,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: AppColors.mint, width: 2.5),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
   }
 
   Future<void> _takePicture() async {
@@ -132,24 +261,47 @@ class _CaptureScreenState extends State<CaptureScreen>
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: IconButton.filled(
-              tooltip: 'Volver',
-              onPressed: () => Navigator.of(context).maybePop(),
-              style: IconButton.styleFrom(
-                backgroundColor: AppColors.white,
-                foregroundColor: AppColors.ink,
-                side: const BorderSide(color: AppColors.ink),
+          child: Row(
+            children: [
+              IconButton.filled(
+                tooltip: 'Volver',
+                onPressed: () => Navigator.of(context).maybePop(),
+                style: IconButton.styleFrom(
+                  backgroundColor: AppColors.white,
+                  foregroundColor: AppColors.ink,
+                  side: const BorderSide(color: AppColors.ink),
+                ),
+                icon: const Icon(Icons.arrow_back),
               ),
-              icon: const Icon(Icons.arrow_back),
-            ),
+              const Spacer(),
+              OutlinedButton.icon(
+                onPressed: ready ? _cycleFlash : null,
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: AppColors.white,
+                  foregroundColor: AppColors.ink,
+                  disabledBackgroundColor: AppColors.white.withValues(alpha: 0.5),
+                  minimumSize: const Size(0, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                ),
+                icon: Icon(_flashIcon, size: 20),
+                label: Text(_flashLabel),
+              ),
+            ],
           ),
         ),
         Expanded(
           child: Center(
             child: ready
-                ? CameraPreview(controller)
+                ? CameraPreview(
+                    controller,
+                    child: LayoutBuilder(
+                      builder: (context, constraints) => GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTapDown: (d) => _onViewfinderTap(d, constraints),
+                        child: _focusRingLayer(),
+                      ),
+                    ),
+                  )
                 : const CircularProgressIndicator(color: AppColors.mint),
           ),
         ),
