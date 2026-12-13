@@ -28,7 +28,7 @@
 
 <br>
 
-| 🔍 Recorte inteligente | 🎨 6 filtros de imagen | 📚 Biblioteca local | 📄 PDF e imágenes |
+|  Recorte inteligente |  6 filtros de imagen |  Biblioteca local |  PDF e imágenes |
 |:---:|:---:|:---:|:---:|
 | Detección automática de bordes y ajuste manual con lupa | Mejoran, aclaran y limpian la hoja | Los escaneos se guardan y se pueden volver a editar | Guardar en el teléfono o compartir por WhatsApp |
 
@@ -183,11 +183,11 @@ Las imágenes deben guardarse en `docs/screenshots/` con los nombres indicados. 
 
 | Escanear | Cámara | Recorte con lupa |
 |:---:|:---:|:---:|
-|  *Captura pendiente*<br><sub>`docs/screenshots/01-escanear.png`</sub> | 📷 *Captura pendiente*<br><sub>`docs/screenshots/02-camara.png`</sub> | 📷 *Captura pendiente*<br><sub>`docs/screenshots/03-recorte-lupa.png`</sub> |
+|  *Captura pendiente*<br><sub>`docs/screenshots/01-escanear.png`</sub> |  *Captura pendiente*<br><sub>`docs/screenshots/02-camara.png`</sub> |  *Captura pendiente*<br><sub>`docs/screenshots/03-recorte-lupa.png`</sub> |
 
 | Filtros | Documento | Mis escaneos |
 |:---:|:---:|:---:|
-|  *Captura pendiente*<br><sub>`docs/screenshots/04-filtros.png`</sub> | 📷 *Captura pendiente*<br><sub>`docs/screenshots/05-documento.png`</sub> | 📷 *Captura pendiente*<br><sub>`docs/screenshots/06-mis-escaneos.png`</sub> |
+|  *Captura pendiente*<br><sub>`docs/screenshots/04-filtros.png`</sub> |  *Captura pendiente*<br><sub>`docs/screenshots/05-documento.png`</sub> |  *Captura pendiente*<br><sub>`docs/screenshots/06-mis-escaneos.png`</sub> |
 
 <!--
 Cuando las capturas estén listas, reemplaza el contenido de cada celda por, por ejemplo:
@@ -323,7 +323,7 @@ Estudiante de Ingeniería de Sistemas
 
 ##  Licencia
 
-Este repositorio **todavía no incluye un archivo `LICENSE`**, por lo que no se concede ninguna licencia de uso, copia, modificación o distribución del código. Si deseas habilitarlas, agrega el archivo con la licencia elegida y actualiza esta sección.
+Este repositorio **todavía no incluye un archivo `LICENSE`**.
 
 ### Material de terceros
 
