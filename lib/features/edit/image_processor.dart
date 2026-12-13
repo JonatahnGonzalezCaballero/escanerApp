@@ -4,18 +4,9 @@ import 'dart:math' as math;
 
 import 'package:opencv_dart/opencv_dart.dart' as cv;
 
-enum ScanFilter {
-  original('Original'),
-  enhanced('Mejorado'),
-  noShadows('Sin sombras'),
-  sharp('Nítido'),
-  gray('Grises'),
-  blackWhite('Blanco y negro');
+import '../../data/scan_filter.dart';
 
-  const ScanFilter(this.label);
-
-  final String label;
-}
+export '../../data/scan_filter.dart';
 
 class ImageProcessor {
   const ImageProcessor._();

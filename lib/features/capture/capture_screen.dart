@@ -6,7 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../core/theme.dart';
+import '../../data/models.dart';
 import '../crop/crop_screen.dart';
+import '../edit/image_processor.dart';
 
 class CaptureScreen extends StatefulWidget {
   const CaptureScreen({super.key});
@@ -21,6 +23,9 @@ class _CaptureScreenState extends State<CaptureScreen>
   String? _error;
   String? _photoPath;
   bool _taking = false;
+
+  /// true mientras se prepara la copia de trabajo de la foto.
+  bool _preparing = false;
 
   FlashMode _flash = FlashMode.off;
 
@@ -232,13 +237,38 @@ class _CaptureScreenState extends State<CaptureScreen>
     if (file != null && mounted) setState(() => _photoPath = file.path);
   }
 
-  /// Abre el recorte y, si el usuario termina todo el flujo (recorte, filtros),
-  /// devuelve la ruta de la página terminada a la pantalla del documento.
+  /// Prepara la foto de trabajo, abre el recorte y, si el usuario termina todo
+  /// el flujo (recorte y edición), devuelve la página terminada.
   Future<void> _useCurrentPhoto() async {
     final path = _photoPath;
-    if (path == null) return;
-    final result = await Navigator.of(context).push<String>(
-      MaterialPageRoute(builder: (_) => CropScreen(imagePath: path)),
+    if (path == null || _preparing) return;
+
+    setState(() => _preparing = true);
+    final String work;
+    try {
+      // Las cámaras de 48 a 64 MP entregan fotos enormes. Se trabaja con una
+      // copia de hasta 3600 px de lado (unos 300 ppp en una hoja A4): el
+      // recorte y los filtros van mucho más ligeros y es la que se guarda para
+      // poder volver a editar la página.
+      work = await ImageProcessor.process(
+        path,
+        ScanFilter.original,
+        maxSide: 3600,
+      );
+    } catch (e) {
+      if (mounted) {
+        setState(() => _preparing = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('No se pudo preparar la foto: $e')),
+        );
+      }
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _preparing = false);
+
+    final result = await Navigator.of(context).push<ScannedPage>(
+      MaterialPageRoute(builder: (_) => CropScreen(imagePath: work)),
     );
     if (result != null && mounted) Navigator.of(context).pop(result);
   }
@@ -424,14 +454,22 @@ class _CaptureScreenState extends State<CaptureScreen>
                 children: [
                   Expanded(
                     child: FilledButton(
-                      onPressed: _useCurrentPhoto,
-                      child: const Text('Usar'),
+                      onPressed: _preparing ? null : _useCurrentPhoto,
+                      child: _preparing
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Text('Usar'),
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: OutlinedButton(
-                      onPressed: () => setState(() => _photoPath = null),
+                      onPressed: _preparing
+                          ? null
+                          : () => setState(() => _photoPath = null),
                       child: const Text('Repetir'),
                     ),
                   ),

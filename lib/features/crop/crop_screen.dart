@@ -3,15 +3,32 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../data/models.dart';
+import '../../data/scan_filter.dart';
 import '../edit/edit_screen.dart';
 import 'document_scanner.dart';
 
 const _handleSize = 44.0;
 
+/// Recorte de una página. Devuelve un [ScannedPage] cuando se completa el
+/// flujo (recorte y edición), o null si el usuario retrocede.
 class CropScreen extends StatefulWidget {
-  const CropScreen({super.key, required this.imagePath});
+  const CropScreen({
+    super.key,
+    required this.imagePath,
+    this.initialCorners,
+    this.initialFilter = ScanFilter.original,
+    this.initialTurns = 0,
+  });
 
+  /// Foto de trabajo (sin recortar).
   final String imagePath;
+
+  /// Al volver a editar una página guardada: sus esquinas y los ajustes con
+  /// los que se abrirá la edición. Sin esquinas, se detectan automáticamente.
+  final List<Offset>? initialCorners;
+  final ScanFilter initialFilter;
+  final int initialTurns;
 
   @override
   State<CropScreen> createState() => _CropScreenState();
@@ -47,9 +64,17 @@ class _CropScreenState extends State<CropScreen> {
     try {
       final d = await DocumentScanner.detect(widget.imagePath);
       if (!mounted) return;
+      final saved = widget.initialCorners;
       setState(() {
-        _detection = d;
-        _corners = List.of(d.corners);
+        // "Automático" siempre vuelve a las esquinas detectadas; al volver a
+        // editar, se arranca con las que el usuario dejó guardadas.
+        _detection = DetectionResult(
+          width: d.width,
+          height: d.height,
+          corners: d.corners,
+          detected: d.detected || saved != null,
+        );
+        _corners = List.of(saved ?? d.corners);
       });
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
@@ -84,10 +109,26 @@ class _CropScreenState extends State<CropScreen> {
     try {
       final path = await DocumentScanner.crop(widget.imagePath, _corners);
       if (!mounted) return;
-      final result = await Navigator.of(context).push<String>(
-        MaterialPageRoute(builder: (_) => EditScreen(imagePath: path)),
+      final edit = await Navigator.of(context).push<EditResult>(
+        MaterialPageRoute(
+          builder: (_) => EditScreen(
+            imagePath: path,
+            initialFilter: widget.initialFilter,
+            initialTurns: widget.initialTurns,
+          ),
+        ),
       );
-      if (result != null && mounted) Navigator.of(context).pop(result);
+      if (edit != null && mounted) {
+        Navigator.of(context).pop(
+          ScannedPage(
+            sourcePath: widget.imagePath,
+            corners: cornersToFlat(_corners),
+            filter: edit.filter,
+            turns: edit.turns,
+            finalPath: edit.path,
+          ),
+        );
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

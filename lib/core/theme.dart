@@ -251,6 +251,33 @@ abstract final class AppTheme {
         shape: const RoundedRectangleBorder(borderRadius: _radius12),
       ),
 
+      // Barra inferior: crema, indicador menta con borde negro. El borde
+      // superior lo pone quien la usa.
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: AppColors.cream,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        height: 72,
+        indicatorColor: AppColors.mint,
+        indicatorShape: const RoundedRectangleBorder(
+          borderRadius: _radius12,
+          side: _line,
+        ),
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        labelTextStyle: WidgetStatePropertyAll(AppText.labelSmall),
+        iconTheme: const WidgetStatePropertyAll(
+          IconThemeData(color: AppColors.ink),
+        ),
+      ),
+
+      popupMenuTheme: PopupMenuThemeData(
+        color: AppColors.white,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: const RoundedRectangleBorder(borderRadius: _radius12, side: _line),
+        textStyle: AppText.body,
+      ),
+
       progressIndicatorTheme: const ProgressIndicatorThemeData(
         color: AppColors.ink,
         linearTrackColor: AppColors.fog,

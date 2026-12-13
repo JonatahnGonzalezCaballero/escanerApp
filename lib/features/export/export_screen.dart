@@ -8,10 +8,13 @@ import '../../core/theme.dart';
 import 'export_service.dart';
 
 class ExportScreen extends StatefulWidget {
-  const ExportScreen({super.key, required this.pages});
+  const ExportScreen({super.key, required this.pages, this.initialName});
 
   /// Rutas de las páginas del documento, en orden.
   final List<String> pages;
+
+  /// Nombre con el que se propone el archivo (el del documento).
+  final String? initialName;
 
   @override
   State<ExportScreen> createState() => _ExportScreenState();
@@ -29,8 +32,9 @@ class _ExportScreenState extends State<ExportScreen> {
     final now = DateTime.now();
     String two(int n) => n.toString().padLeft(2, '0');
     _nameController = TextEditingController(
-      text: 'Escaneo_${now.year}${two(now.month)}${two(now.day)}_'
-          '${two(now.hour)}${two(now.minute)}',
+      text: widget.initialName ??
+          'Escaneo_${now.year}${two(now.month)}${two(now.day)}_'
+              '${two(now.hour)}${two(now.minute)}',
     );
   }
 

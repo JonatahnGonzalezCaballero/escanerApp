@@ -5,6 +5,16 @@ import 'dart:ui' show Offset;
 
 import 'package:opencv_dart/opencv_dart.dart' as cv;
 
+/// Las esquinas se guardan como lista plana de 8 números (x, y de cada una);
+/// en pantalla se manejan como [Offset].
+List<double> cornersToFlat(List<Offset> corners) => [
+      for (final o in corners) ...[o.dx, o.dy],
+    ];
+
+List<Offset> cornersFromFlat(List<double> flat) => [
+      for (var i = 0; i < 4; i++) Offset(flat[i * 2], flat[i * 2 + 1]),
+    ];
+
 typedef _P = (double, double);
 
 /// Alto (en píxeles) al que se reduce la imagen para buscar el documento.

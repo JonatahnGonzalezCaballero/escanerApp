@@ -4,11 +4,34 @@ import 'package:flutter/material.dart';
 
 import 'image_processor.dart';
 
+/// Lo que devuelve la pantalla al terminar: la imagen final y los ajustes con
+/// los que se hizo, para poder volver a editarla después.
+class EditResult {
+  const EditResult({
+    required this.path,
+    required this.filter,
+    required this.turns,
+  });
+
+  final String path;
+  final ScanFilter filter;
+  final int turns;
+}
+
 class EditScreen extends StatefulWidget {
-  const EditScreen({super.key, required this.imagePath});
+  const EditScreen({
+    super.key,
+    required this.imagePath,
+    this.initialFilter = ScanFilter.original,
+    this.initialTurns = 0,
+  });
 
   /// Imagen ya recortada.
   final String imagePath;
+
+  /// Ajustes con los que se abre (al volver a editar una página guardada).
+  final ScanFilter initialFilter;
+  final int initialTurns;
 
   @override
   State<EditScreen> createState() => _EditScreenState();
@@ -31,6 +54,13 @@ class _EditScreenState extends State<EditScreen> {
   void initState() {
     super.initState();
     _previews[ScanFilter.original] = widget.imagePath;
+    _turns = widget.initialTurns % 4;
+    if (widget.initialFilter != ScanFilter.original) {
+      // Calcula la vista previa del filtro con el que se guardó la página.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _select(widget.initialFilter);
+      });
+    }
   }
 
   Future<void> _select(ScanFilter f) async {
@@ -68,7 +98,9 @@ class _EditScreenState extends State<EditScreen> {
               quarterTurns: _turns,
             );
       if (!mounted) return;
-      Navigator.of(context).pop(path);
+      Navigator.of(context).pop(
+        EditResult(path: path, filter: _filter, turns: _turns),
+      );
     } catch (e) {
       _showError('No se pudo generar la imagen: $e');
     } finally {
