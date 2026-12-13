@@ -179,7 +179,6 @@ El código se organiza por capas: `core` (tema y elementos visuales compartidos)
 
 ##  Capturas de pantalla
 
-Las imágenes deben guardarse en `docs/screenshots/` con los nombres indicados. Mientras no existan, se muestran los marcadores.
 
 | Escanear | Cámara | Recorte con lupa |
 |:---:|:---:|:---:|
@@ -306,18 +305,6 @@ El botón de nota con "+" de la pestaña *Escanear* termina el documento actual 
 
 <a id="autor"></a>
 
-##  Autor y contacto
-
-**[Tu nombre]**
-Estudiante de Ingeniería de Sistemas
-
-| | |
-|---|---|
-| GitHub | `https://github.com/<tu-usuario>` |
-| LinkedIn | `https://www.linkedin.com/in/<tu-perfil>` |
-| Correo | `<tu-correo>` |
-
-<!-- Reemplaza los valores entre < > por tus datos y conviértelos en enlaces: [texto](url) -->
 
 <a id="licencia"></a>
 
