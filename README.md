@@ -21,8 +21,7 @@
 <a href="#apk">APK</a> ·
 <a href="#requisitos">Requisitos</a> ·
 <a href="#uso">Uso</a> ·
-<a href="#autor">Autor</a> ·
-<a href="#licencia">Licencia</a>
+<a href="#autor">Autor</a> 
 
 </div>
 
@@ -131,7 +130,7 @@ El código se organiza por capas: `core` (tema y elementos visuales compartidos)
 │   └── images/
 │       └── logo.png                  # Logo usado dentro de la app
 ├── docs/
-│   └── screenshots/                  # Capturas para este README (por agregar)
+│   └── screenshots/                  # Capturas para este README
 ├── lib/
 │   ├── main.dart                     # Arranque: limpia temporales y carga la biblioteca
 │   ├── core/
@@ -182,16 +181,13 @@ El código se organiza por capas: `core` (tema y elementos visuales compartidos)
 
 | Escanear | Cámara | Recorte con lupa |
 |:---:|:---:|:---:|
-|  *Captura pendiente*<br><sub>`docs/screenshots/01-escanear.png`</sub> |  *Captura pendiente*<br><sub>`docs/screenshots/02-camara.png`</sub> |  *Captura pendiente*<br><sub>`docs/screenshots/03-recorte-lupa.png`</sub> |
+|  <br><sub><img src="docs/screenshots/01-escanear.png" alt="Pantalla Escanear" width="220"></sub> |  <br><sub><img src="docs/screenshots/02-camara.png" alt="Pantalla Escanear" width="220"></sub> |  <br><sub><img src="docs/screenshots/03-recorte-lupa.png" alt="Pantalla Escanear" width="220"></sub> |
 
 | Filtros | Documento | Mis escaneos |
 |:---:|:---:|:---:|
-|  *Captura pendiente*<br><sub>`docs/screenshots/04-filtros.png`</sub> |  *Captura pendiente*<br><sub>`docs/screenshots/05-documento.png`</sub> |  *Captura pendiente*<br><sub>`docs/screenshots/06-mis-escaneos.png`</sub> |
+|  <br><sub><img src="docs/screenshots/04-filtros.png" alt="Pantalla Escanear" width="220"></sub> |  <br><sub><img src="docs/screenshots/05-documento.png" alt="Pantalla Escanear" width="220"></sub> |  <br><sub><img src="docs/screenshots/06-mis-escaneos.png" alt="Pantalla Escanear" width="220"></sub> |
 
-<!--
-Cuando las capturas estén listas, reemplaza el contenido de cada celda por, por ejemplo:
-<img src="docs/screenshots/01-escanear.png" alt="Pantalla Escanear" width="220">
--->
+
 
 <a id="instalacion"></a>
 
@@ -200,13 +196,13 @@ Cuando las capturas estén listas, reemplaza el contenido de cada celda por, por
 1. **Clonar el repositorio**
 
    ```bash
-   git clone <URL-DEL-REPOSITORIO>
+   git clone https://github.com/JonatahnGonzalezCaballero/escanerApp.git
    ```
 
 2. **Acceder al directorio del proyecto**
 
    ```bash
-   cd <carpeta-del-proyecto>
+   cd escanerApp
    ```
 
 3. **Instalar las dependencias**
@@ -305,12 +301,13 @@ El botón de nota con "+" de la pestaña *Escanear* termina el documento actual 
 
 <a id="autor"></a>
 
+##  Autor y contacto
+
+**Jonatahn Gonzalez**
+Estudiante de Ingeniería de Sistemas
 
 <a id="licencia"></a>
 
-##  Licencia
-
-Este repositorio **todavía no incluye un archivo `LICENSE`**.
 
 ### Material de terceros
 
