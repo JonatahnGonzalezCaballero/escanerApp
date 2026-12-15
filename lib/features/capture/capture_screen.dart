@@ -5,6 +5,7 @@ import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../core/permissions.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../crop/crop_screen.dart';
@@ -23,6 +24,17 @@ class _CaptureScreenState extends State<CaptureScreen>
   String? _error;
   String? _photoPath;
   bool _taking = false;
+
+  /// Estado del permiso de la cámara. Null mientras todavía no se comprobó.
+  CameraAccess? _access;
+
+  // Control de la apertura de la cámara. Abrirla tarda un momento y, mientras
+  // tanto, la app puede pasar a segundo plano (por ejemplo, por un diálogo de
+  // permisos). Estas variables evitan abrirla dos veces a la vez y descartar
+  // un intento que quedó viejo.
+  bool _starting = false;
+  bool _restartRequested = false;
+  int _epoch = 0;
 
   /// true mientras se prepara la copia de trabajo de la foto.
   bool _preparing = false;
@@ -50,58 +62,150 @@ class _CaptureScreenState extends State<CaptureScreen>
     super.dispose();
   }
 
-  // La cámara se libera al salir de la app (o al abrir la galería) y se
-  // vuelve a abrir al regresar.
+  // La cámara se libera al salir de la app (o al abrir la galería o un
+  // diálogo del sistema) y se vuelve a abrir al regresar.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.inactive) {
+      _epoch++; // el intento de apertura en curso, si hay, queda descartado
       final controller = _controller;
       _controller = null;
       controller?.dispose();
       if (mounted) setState(() {});
-    } else if (state == AppLifecycleState.resumed && _controller == null) {
+    } else if (state == AppLifecycleState.resumed) {
+      _requestStart();
+    }
+  }
+
+  /// Abre la cámara al volver a la app. Si ya hay un intento en curso (por
+  /// ejemplo, uno que quedó viejo porque la app pasó a segundo plano), pide
+  /// repetirlo cuando termine en lugar de abrir dos a la vez.
+  void _requestStart() {
+    if (_controller != null) return;
+    if (_starting) {
+      _restartRequested = true;
+    } else {
       _startCamera();
     }
   }
 
   Future<void> _startCamera() async {
+    if (_starting) return;
+    _starting = true;
+    try {
+      await _openCamera(_epoch);
+    } finally {
+      _starting = false;
+    }
+    final again = _restartRequested;
+    _restartRequested = false;
+    if (again && mounted && _controller == null) _startCamera();
+  }
+
+  Future<void> _openCamera(int epoch) async {
+    // Se comprueba el permiso antes de tocar la cámara: así nunca aparece un
+    // diálogo del sistema en medio de la apertura.
+    final access = await CameraPermission.status();
+    if (!mounted || epoch != _epoch) return;
+    if (access != CameraAccess.granted) {
+      setState(() {
+        _access = access;
+        _error = null;
+      });
+      return;
+    }
+
     try {
       final cameras = await availableCameras();
+      if (!mounted || epoch != _epoch) return;
       if (cameras.isEmpty) {
-        if (mounted) setState(() => _error = 'No se encontró ninguna cámara.');
+        setState(() {
+          _access = CameraAccess.granted;
+          _error = 'No se encontró ninguna cámara.';
+        });
         return;
       }
       final back = cameras.firstWhere(
         (c) => c.lensDirection == CameraLensDirection.back,
         orElse: () => cameras.first,
       );
-      final controller = CameraController(
-        back,
-        ResolutionPreset.max,
-        enableAudio: false,
-      );
-      await controller.initialize();
+
+      final controller = await _initializeWithRetry(back, epoch);
+      if (controller == null) return; // se canceló: la app pasó a segundo plano
+
       try {
         await controller.setFlashMode(_flash);
       } on CameraException {
         _flash = FlashMode.off; // este dispositivo no tiene flash
       }
-      if (!mounted) {
+      if (!mounted || epoch != _epoch) {
         await controller.dispose();
         return;
       }
       setState(() {
         _controller = controller;
+        _access = CameraAccess.granted;
         _error = null;
       });
     } on CameraException catch (e) {
-      if (mounted) setState(() => _error = e.description ?? e.code);
+      if (!mounted || epoch != _epoch) return;
+      if (_isPermissionError(e)) {
+        // El permiso se retiró justo ahora: se muestra la explicación.
+        final now = await CameraPermission.status();
+        if (!mounted) return;
+        setState(() {
+          _access = now == CameraAccess.granted ? CameraAccess.denied : now;
+          _error = null;
+        });
+      } else {
+        setState(() => _error = e.description ?? e.code);
+      }
+    }
+  }
+
+  /// Inicializa la cámara y, si falla por algo pasajero (por ejemplo, que la
+  /// instancia anterior todavía se esté cerrando), lo intenta de nuevo.
+  /// Devuelve null si el intento quedó descartado.
+  Future<CameraController?> _initializeWithRetry(
+    CameraDescription camera,
+    int epoch,
+  ) async {
+    for (var attempt = 0; attempt < 3; attempt++) {
+      final controller = CameraController(
+        camera,
+        ResolutionPreset.max,
+        enableAudio: false,
+      );
+      try {
+        await controller.initialize();
+        return controller;
+      } on CameraException catch (e) {
+        await controller.dispose();
+        if (_isPermissionError(e) || attempt == 2) rethrow;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      if (!mounted || epoch != _epoch) return null;
+    }
+    return null;
+  }
+
+  static bool _isPermissionError(CameraException e) =>
+      e.code.startsWith('CameraAccess');
+
+  Future<void> _askPermission() async {
+    final result = await CameraPermission.request();
+    if (!mounted) return;
+    if (result == CameraAccess.granted) {
+      setState(() => _access = null); // vuelve a mostrar "abriendo cámara"
+      _requestStart();
+    } else {
+      setState(() => _access = result);
     }
   }
 
   void _retry() {
     setState(() => _error = null);
-    _startCamera();
+    _requestStart();
   }
 
   void _toast(String message) {
@@ -276,6 +380,9 @@ class _CaptureScreenState extends State<CaptureScreen>
   @override
   Widget build(BuildContext context) {
     if (_photoPath != null) return _buildReview();
+    if (_access != null && _access != CameraAccess.granted) {
+      return _buildPermission();
+    }
     if (_error != null) return _buildError();
     return Scaffold(
       backgroundColor: Colors.black,
@@ -375,6 +482,67 @@ class _CaptureScreenState extends State<CaptureScreen>
     );
   }
 
+  Widget _buildPermission() {
+    final blocked = _access == CameraAccess.permanentlyDenied;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Cámara')),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    blocked ? 'El permiso está desactivado' : 'Necesitamos tu permiso',
+                    style: AppText.serif(24, height: 1.3),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    blocked
+                        ? 'Para escanear con la cámara hay que activar el permiso '
+                            'de cámara de TuEscaner en los ajustes del teléfono.'
+                        : 'TuEscaner usa la cámara para escanear tus documentos. '
+                            'Las fotos se procesan y se guardan solo en tu teléfono.',
+                    style: AppText.body,
+                  ),
+                  if (blocked) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'En los ajustes: Permisos → Cámara → Permitir. Al volver '
+                      'a la app, la cámara se abre sola.',
+                      style: AppText.caption,
+                    ),
+                  ],
+                  const SizedBox(height: 20),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: [
+                      FilledButton(
+                        onPressed: blocked
+                            ? CameraPermission.openSettings
+                            : _askPermission,
+                        child: Text(blocked ? 'Abrir ajustes' : 'Dar permiso'),
+                      ),
+                      OutlinedButton(
+                        onPressed: _pickFromGallery,
+                        child: const Text('Usar galería'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildError() {
     return Scaffold(
       appBar: AppBar(title: const Text('Cámara')),
@@ -396,8 +564,8 @@ class _CaptureScreenState extends State<CaptureScreen>
                   Text(_error!, style: AppText.body),
                   const SizedBox(height: 8),
                   Text(
-                    'Revisa que TuEscaner tenga permiso de cámara en los '
-                    'ajustes del teléfono.',
+                    'Cierra las otras apps que estén usando la cámara y toca '
+                    'Reintentar.',
                     style: AppText.caption,
                   ),
                   const SizedBox(height: 20),
